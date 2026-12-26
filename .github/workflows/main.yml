@@ -1,0 +1,51 @@
+name: macOS Full GUI via Tailscale & RustDesk
+
+on:
+  workflow_dispatch:
+
+jobs:
+  macos-gui:
+    runs-on: macos-latest
+    timeout-minutes: 360 # Max 6 hours
+
+    steps:
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v4
+        with:
+          authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+
+      - name: Install & Configure RustDesk
+        run: |
+          brew install --cask rustdesk
+          
+          # Launch briefly to generate default config folders, then quit
+          open -a RustDesk
+          sleep 5
+          killall RustDesk || true
+          sleep 2
+          
+          # Set password as the 'runner' user (without sudo)
+          /Applications/RustDesk.app/Contents/MacOS/RustDesk --password 'Anshrajput@123'
+          
+          # Enforce permanent password & Direct IP in RustDesk2.toml
+          CONFIG_FILE=$(find ~/Library/Preferences -name "RustDesk2.toml" | head -n 1)
+          if [ -n "$CONFIG_FILE" ]; then
+            sed -i '' '/direct-server/d' "$CONFIG_FILE"
+            sed -i '' '/verification-method/d' "$CONFIG_FILE"
+            echo "direct-server = 'Y'" >> "$CONFIG_FILE"
+            echo "verification-method = 'use-both-passwords'" >> "$CONFIG_FILE"
+          fi
+          
+          # Relaunch RustDesk
+          open -a RustDesk
+          sleep 3
+
+      - name: Print Connection Details
+        run: |
+          echo "Tailscale IP: $(tailscale ip -4)"
+          echo "RustDesk ID: $(/Applications/RustDesk.app/Contents/MacOS/RustDesk --get-id)"
+          echo "Password: Anshrajput@123"
+          echo "Connect from Android RustDesk using the Tailscale IP above."
+
+      - name: Keep Runner Alive
+        run: sleep 21000
